@@ -97,6 +97,9 @@
 		3105P107 /* AimDrag_85_Antena_PhucVN_FFVN.3105 in Resources */ = {isa = PBXBuildFile; fileRef = 3105P007; };
 		3105P108 /* AIM BODY FFVN (1).3105 in Resources */ = {isa = PBXBuildFile; fileRef = 3105P008; };
 		3105P109 /* MODSKIN FFVN PHUCVN (1).3105 in Resources */ = {isa = PBXBuildFile; fileRef = 3105P009; };
+		3105FG11 /* assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D in Resources */ = {isa = PBXBuildFile; fileRef = 3105FG01; };
+		3105FG12 /* optionalavatarres_commonab_shader.BNrjwQsbTrqz6jACY9i6FB6DyYI~3D in Resources */ = {isa = PBXBuildFile; fileRef = 3105FG02; };
+		3105FG13 /* shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D in Resources */ = {isa = PBXBuildFile; fileRef = 3105FG03; };
 		3105P110 /* MODSKIN FFVN PHUCVN (2).3105 in Resources */ = {isa = PBXBuildFile; fileRef = 3105P010; };
 		3105P111 /* MODSKIN FFVN PHUCVN (3).3105 in Resources */ = {isa = PBXBuildFile; fileRef = 3105P011; };
 		3105P112 /* MODSKIN FFVN PHUCVN (4).3105 in Resources */ = {isa = PBXBuildFile; fileRef = 3105P012; };
@@ -139,6 +142,9 @@
 		3105P007 /* AimDrag_85_Antena_PhucVN_FFVN.3105 */ = {isa = PBXFileReference; lastKnownFileType = file; path = AimDrag_85_Antena_PhucVN_FFVN.3105; sourceTree = "<group>"; };
 		3105P008 /* AIM BODY FFVN (1).3105 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AIM BODY FFVN (1).3105"; sourceTree = "<group>"; };
 		3105P009 /* MODSKIN FFVN PHUCVN (1).3105 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MODSKIN FFVN PHUCVN (1).3105"; sourceTree = "<group>"; };
+		3105FG01 /* assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D */ = {isa = PBXFileReference; lastKnownFileType = file; path = "assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"; sourceTree = "<group>"; };
+		3105FG02 /* optionalavatarres_commonab_shader.BNrjwQsbTrqz6jACY9i6FB6DyYI~3D */ = {isa = PBXFileReference; lastKnownFileType = file; path = "optionalavatarres_commonab_shader.BNrjwQsbTrqz6jACY9i6FB6DyYI~3D"; sourceTree = "<group>"; };
+		3105FG03 /* shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D */ = {isa = PBXFileReference; lastKnownFileType = file; path = "shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D"; sourceTree = "<group>"; };
 		3105P010 /* MODSKIN FFVN PHUCVN (2).3105 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MODSKIN FFVN PHUCVN (2).3105"; sourceTree = "<group>"; };
 		3105P011 /* MODSKIN FFVN PHUCVN (3).3105 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MODSKIN FFVN PHUCVN (3).3105"; sourceTree = "<group>"; };
 		3105P012 /* MODSKIN FFVN PHUCVN (4).3105 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MODSKIN FFVN PHUCVN (4).3105"; sourceTree = "<group>"; };
@@ -291,6 +297,7 @@
 				3105A404 /* views */,
 				3105A405 /* helpers */,
 				3105A406 /* kexploit */,
+				3105FG20 /* filegoc */,
 				3105A120 /* Localizable.strings */,
 				3105A031 /* Assets.xcassets */,
 				3105P001 /* Antena_PhucVN_FFVN.3105 */,
@@ -488,6 +495,16 @@
 			path = kfd16;
 			sourceTree = "<group>";
 		};
+		3105FG20 /* filegoc */ = {
+			isa = PBXGroup;
+			children = (
+				3105FG01 /* assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D */,
+				3105FG02 /* optionalavatarres_commonab_shader.BNrjwQsbTrqz6jACY9i6FB6DyYI~3D */,
+				3105FG03 /* shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D */,
+			);
+			path = filegoc;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -571,6 +588,9 @@
 				3105P126,
 				3105P127,
 				3105P128,
+				3105FG11,
+				3105FG12,
+				3105FG13,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

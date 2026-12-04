@@ -139,6 +139,97 @@ enum DevicePatchService {
         }
     }
 
+    struct RestoreAllSummary {
+        let restoredReceipts: Int
+        let restoredDefaultFiles: Int
+    }
+
+    private static let defaultGameBundleID = "com.garena.ffvn"
+    private static let defaultGameFiles: [(fileName: String, relativePath: String)] = [
+        (
+            "assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D",
+            "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
+        ),
+        (
+            "shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D",
+            "Documents/contentcache/Optional/ios/gameassetbundles/shaders.P0K3UG2TfecMBhWMMV~2Fu8ReudIk~3D"
+        ),
+        (
+            "optionalavatarres_commonab_shader.BNrjwQsbTrqz6jACY9i6FB6DyYI~3D",
+            "Documents/contentcache/Optional/ios/optionalavatarres/gameassetbundles/optionalavatarres_commonab_shader.BNrjwQsbTrqz6jACY9i6FB6DyYI~3D"
+        )
+    ]
+
+    private static func loadBundledDefaultFile(named fileName: String) -> Data? {
+        let candidates: [URL?] = [
+            Bundle.main.bundleURL.appendingPathComponent(fileName),
+            Bundle.main.bundleURL.appendingPathComponent("filegoc").appendingPathComponent(fileName),
+            Bundle.main.url(forResource: fileName, withExtension: nil)
+        ]
+        for url in candidates.compactMap({ $0 }) {
+            if let data = try? Data(contentsOf: url), !data.isEmpty {
+                return data
+            }
+        }
+        return nil
+    }
+
+    /// Restores every active patch receipt and overwrites Free Fire's core mod
+    /// targets with the 3 bundled original files from `filegoc`, even if no mod
+    /// was previously recorded as applied.
+    static func restoreAllToDefaults() throws -> RestoreAllSummary {
+        defer { ReceiptCache.invalidate() }
+
+        var restoredReceiptCount = 0
+        if let backupRoot = try? PatchProjectLibrary.backupRootURL(),
+           let dirs = try? FileManager.default.contentsOfDirectory(
+                at: backupRoot,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+           ) {
+            for dir in dirs {
+                guard let projectID = UUID(uuidString: dir.lastPathComponent),
+                      let receipt = PatchTransaction.latestReceipt(
+                        projectID: projectID,
+                        backupRoot: backupRoot
+                      ) else {
+                    continue
+                }
+                if (try? restore(receipt: receipt, allowChangedTargets: true)) != nil {
+                    restoredReceiptCount += 1
+                }
+            }
+        }
+
+        let targets: [PatchTransaction.DefaultFileRestoreTarget] = try defaultGameFiles.map { item in
+            guard let data = loadBundledDefaultFile(named: item.fileName) else {
+                throw PatchPackageError.restoreFailed
+            }
+            return PatchTransaction.DefaultFileRestoreTarget(
+                bundleID: defaultGameBundleID,
+                relativePath: item.relativePath,
+                data: data
+            )
+        }
+
+        try withResolvedContainers(bundleIDs: [defaultGameBundleID]) { roots in
+            try PatchTransaction.overwriteTargetsResilient(
+                targets,
+                containerResolver: { bundleID in
+                    guard let root = roots[bundleID] else {
+                        throw PatchPackageError.targetAppUnavailable(bundleID)
+                    }
+                    return root
+                }
+            )
+        }
+
+        return RestoreAllSummary(
+            restoredReceipts: restoredReceiptCount,
+            restoredDefaultFiles: targets.count
+        )
+    }
+
     static func latestReceipt(projectID: UUID) -> PatchTransactionReceipt? {
         ReceiptCache.lookup(projectID) {
             guard let backupRoot = try? PatchProjectLibrary.backupRootURL() else { return nil }

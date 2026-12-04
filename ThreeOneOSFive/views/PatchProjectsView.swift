@@ -26,6 +26,9 @@ struct PatchProjectsView: View {
     @State private var selectedModCategory: ProxyModCategory = .aim
     @Namespace private var modCategoryNamespace
     @State private var showProxyManager = false
+    @State private var showRestoreAllConfirm = false
+    @State private var isRestoringAll = false
+    @State private var restoreAllFeedback: RestoreAllFeedback?
     @State private var receiptRevision = 0
     @State private var wallpaperPackages: [WallpaperStagedPackage] = []
     @State private var wallpaperImportFeedback: WallpaperImportFeedback?
@@ -94,6 +97,7 @@ struct PatchProjectsView: View {
                         StudioEyebrow(text: language.text("repository.utilities"))
                             .padding(.horizontal, 2)
                         utilitiesBentoRow
+                        restoreAllDefaultsButton
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -306,6 +310,71 @@ struct PatchProjectsView: View {
             }
             .onChange(of: draftCoordinator.importRequest?.id) { _ in
                 consumeExternalImport()
+            }
+            .compatConfirmationDialog(
+                "Khôi phục tất cả về mặc định?",
+                isPresented: $showRestoreAllConfirm,
+                titleVisibility: .visible,
+                message: "Thao tác này sẽ hoàn tác mọi bản mod đang bật và ghi đè lại 3 file gốc mặc định vào Free Fire (FFVN), kể cả khi trước đó chưa bật mod nào.",
+                actions: [
+                    CompatActionItem("Khôi phục tất cả ngay", role: .destructive) {
+                        performRestoreAllToDefaults()
+                    },
+                    CompatActionItem("Huỷ", role: .cancel)
+                ]
+            )
+            .alert(item: $restoreAllFeedback) { feedback in
+                Alert(
+                    title: Text(feedback.title),
+                    message: Text(feedback.message),
+                    dismissButton: .default(Text("OK"))
+                )
+            }
+        }
+    }
+
+    private func performRestoreAllToDefaults() {
+        guard !isRestoringAll else { return }
+        isRestoringAll = true
+        Task.detached(priority: .userInitiated) {
+            do {
+                let summary = try DevicePatchService.restoreAllToDefaults()
+                await MainActor.run {
+                    isRestoringAll = false
+                    receiptRevision &+= 1
+                    store.reload()
+                    restoreAllFeedback = RestoreAllFeedback(
+                        title: "Khôi phục mặc định thành công",
+                        message: "Đã đưa \(summary.restoredDefaultFiles) file gốc về mặc định cho Free Fire (hoàn tác \(summary.restoredReceipts) bản mod đang bật)."
+                    )
+                }
+            } catch let error as PatchPackageError {
+                await MainActor.run {
+                    isRestoringAll = false
+                    receiptRevision &+= 1
+                    let detail: String
+                    switch error {
+                    case .targetAppUnavailable:
+                        detail = "Không tìm thấy game Free Fire (FFVN) trên thiết bị!"
+                    case .targetAppAccessDenied(_, let msg):
+                        detail = msg
+                    default:
+                        detail = error.localizedDescription
+                    }
+                    restoreAllFeedback = RestoreAllFeedback(
+                        title: "Khôi phục thất bại",
+                        message: detail
+                    )
+                }
+            } catch {
+                await MainActor.run {
+                    isRestoringAll = false
+                    receiptRevision &+= 1
+                    restoreAllFeedback = RestoreAllFeedback(
+                        title: "Khôi phục thất bại",
+                        message: error.localizedDescription
+                    )
+                }
             }
         }
     }
@@ -535,6 +604,56 @@ struct PatchProjectsView: View {
             }
             .buttonStyle(TactileButtonStyle(cornerRadius: 18))
         }
+    }
+
+    private var restoreAllDefaultsButton: some View {
+        Button {
+            DevHaptics.light()
+            showRestoreAllConfirm = true
+        } label: {
+            HStack(spacing: 12) {
+                AppRowIcon(
+                    systemName: "arrow.uturn.backward.circle.fill",
+                    tint: AppTheme.danger,
+                    symbolSize: 19,
+                    frameSize: 24
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Khôi phục tất cả về mặc định")
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .compatForegroundStyle(Color.white)
+                        .lineLimit(1)
+                    Text("Đưa toàn bộ về 3 file gốc (kể cả chưa bật mod)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .compatForegroundStyle(AppTheme.subduedText)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if isRestoringAll {
+                    ProgressView()
+                        .compatProgressTint(AppTheme.danger)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .compatForegroundStyle(AppTheme.subduedText.opacity(0.65))
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .compatBackground(DevUIStyle.cardBase, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .compatOverlay {
+                SpecularRimBorder(
+                    cornerRadius: 18,
+                    color: AppTheme.danger,
+                    topOpacity: 0.25,
+                    midOpacity: 0.08,
+                    bottomOpacity: 0.02
+                )
+            }
+        }
+        .buttonStyle(TactileButtonStyle(cornerRadius: 18))
+        .disabled(isRestoringAll)
     }
 
     private var modCategoryBar: some View {
@@ -3040,6 +3159,12 @@ struct ProxyModPresetDetailView: View {
             }
         }
     }
+}
+
+private struct RestoreAllFeedback: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
 }
 
 private struct PatchApplyToggleRow: View {

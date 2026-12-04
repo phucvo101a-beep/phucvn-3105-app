@@ -493,6 +493,59 @@ enum PatchTransaction {
         }
     }
 
+    struct DefaultFileRestoreTarget {
+        let bundleID: String
+        let relativePath: String
+        let data: Data
+    }
+
+    static func overwriteTargetsResilient(
+        _ targets: [DefaultFileRestoreTarget],
+        containerResolver: (String) throws -> URL,
+        fileManager: FileManager = .default
+    ) throws {
+        var roots: [String: URL] = [:]
+        for item in targets {
+            let bundleID = try PatchPathValidator.canonicalBundleIdentifier(item.bundleID)
+            let root: URL
+            if let cached = roots[bundleID] {
+                root = cached
+            } else {
+                let resolved = PatchPathValidator.canonicalFileURL(try containerResolver(bundleID))
+                roots[bundleID] = resolved
+                root = resolved
+            }
+            let relativePath = try PatchPathValidator.canonicalRelativePath(item.relativePath)
+            let target = try PatchPathValidator.resolveContainedTargetURL(
+                relativePath: relativePath,
+                containerRoot: root
+            )
+            let components = relativePath.split(separator: "/").map(String.init)
+            if components.count > 1 {
+                var cursor = root
+                grantAccessForDirectory(at: cursor)
+                for component in components.dropLast() {
+                    cursor.appendPathComponent(component, isDirectory: true)
+                    if !fileManager.fileExists(atPath: cursor.path) {
+                        try createDirectoryResilient(at: cursor, fileManager: fileManager)
+                    } else {
+                        grantAccessForDirectory(at: cursor)
+                    }
+                }
+            }
+            let expectedDigest = digest(item.data)
+            try atomicWrite(
+                item.data,
+                to: target,
+                preservingExistingAttributes: true,
+                fileManager: fileManager
+            )
+            guard try digestFile(target) == expectedDigest else {
+                throw PatchPackageError.restoreFailed
+            }
+        }
+    }
+
     static func latestReceipt(
         projectID: UUID,
         backupRoot: URL,
