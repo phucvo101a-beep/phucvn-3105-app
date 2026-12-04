@@ -90,6 +90,10 @@ enum ContainerStore {
         "com.apple.compass", "com.apple.Magnifier", "com.apple.DocumentsApp"
     ]
 
+    private static let resolvedPathLock = NSLock()
+    private static var resolvedPathCache: [String: String] = [:]
+    private static let resolvedPathDefaultsPrefix = "ContainerStore.ResolvedAppPath."
+
     static func resolveAppContainerPath(bundleID: String) -> String? {
         if LegacyIOS14To16ContainerAccess.isLegacyIOSRange {
             return LegacyIOS14To16ContainerAccess.resolveAppContainerPath(bundleID: bundleID)
@@ -97,22 +101,38 @@ enum ContainerStore {
         guard (try? PatchPathValidator.canonicalBundleIdentifier(bundleID)) == bundleID else {
             return nil
         }
+
+        if let cached = cachedVerifiedContainerPath(for: bundleID) {
+            return cached
+        }
+
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
            isApplicationContainerPath(path) {
-            // On iOS 27, also grant the container root so nested access works.
+            let canonical = ContainerDiscoveryMerger.canonicalPath(path)
+            // On iOS 26/27, also grant the container root so nested access works.
             if shouldUseBadQuery {
-                WQBridgeGrant(path)
+                WQBridgeGrant(canonical)
             }
+            storeResolvedContainerPath(canonical, for: bundleID)
             log("patch: MHA-C2 resolved \(bundleID)")
-            return path
+            return canonical
         }
         let detail = lookupError.map(String.init) ?? "unavailable"
         log("patch: MHA-C2 could not resolve \(bundleID), detail=\(detail)")
 
-        // iOS 26/27: Try worse_query LaunchServices csstore + container label scan.
+        // Fast direct catalog check (LS/API on iOS 17-26.x or LocalDevBridge cache)
+        // before launching an expensive LaunchServices/inode scan.
+        if let directPath = resolveAppContainerPathFromDirectCatalog(bundleID: bundleID) {
+            storeResolvedContainerPath(directPath, for: bundleID)
+            log("patch: direct catalog resolved \(bundleID)")
+            return directPath
+        }
+
+        // iOS 26/27: Try worse_query LaunchServices csstore + directory list + container label/artifact scan.
         if shouldUseBadQuery, ExploitSupportPolicy.worseQueryAvailable {
             if let wqPath = resolveAppContainerPathByWQScan(bundleID: bundleID) {
+                storeResolvedContainerPath(wqPath, for: bundleID)
                 log("patch: WQBridge scan resolved \(bundleID)")
                 return wqPath
             }
@@ -120,42 +140,356 @@ enum ContainerStore {
 
         // Fallback for iOS builds where MCM refuses to hand out sandbox
         // tokens (e.g. iOS 18.1.x): scan the app-data root with the inode
-        // walk and read each container's MCM metadata plist directly. The
-        // raw reads only succeed when the sandbox escape is active.
+        // walk and read each container's MCM metadata plist or artifacts.
         if let scanned = resolveAppContainerPathByMetadataScan(bundleID: bundleID) {
+            storeResolvedContainerPath(scanned, for: bundleID)
             log("patch: filesystem metadata scan resolved \(bundleID)")
             return scanned
         }
         return nil
     }
 
-    /// Resolves an app container using WQBridge worse_query enumerate +
-    /// container label (xattr / identity / LaunchServices csstore).
+    private static func resolveAppContainerPathFromDirectCatalog(bundleID: String) -> String? {
+        var candidates: [String] = []
+        let apiCatalog = installedAppInfo() as? [String: [String: Any]] ?? [:]
+        if let container = apiCatalog[bundleID]?["container"] as? String, !container.isEmpty {
+            candidates.append(container)
+        }
+        if let localApp = LocalDevBridge.shared.installedApps.first(where: { $0.bundle_id == bundleID }),
+           let path = localApp.container_path, !path.isEmpty {
+            candidates.append(path)
+        }
+
+        for raw in candidates {
+            let canonical = ContainerDiscoveryMerger.canonicalPath(raw)
+            guard isApplicationContainerPath(canonical) else { continue }
+            if shouldUseBadQuery && ExploitSupportPolicy.worseQueryAvailable {
+                _ = WQBridgeGrant(canonical)
+            } else if shouldUseBadQuery {
+                _ = grantContainerAccess(canonical)
+            }
+            if containerExistsAndMatchesBundle(canonical, bundleID: bundleID) {
+                return canonical
+            }
+        }
+        return nil
+    }
+
+    /// Resolves an app container using WQBridge LaunchServices csstore,
+    /// direct root traversal (iOS 27+), and confirmed enumerate + label/artifact scan.
     private static func resolveAppContainerPathByWQScan(bundleID: String) -> String? {
-        // Try LaunchServices container paths first (fast, no inode scan).
-        if let lsPaths = WQBridgeLSContainerPaths(nil) {
+        var collectedDirs: [String] = []
+        var seenDirs = Set<String>()
+        func appendCandidate(_ rawPath: String) {
+            let canonical = ContainerDiscoveryMerger.canonicalPath(rawPath)
+            guard isApplicationContainerPath(canonical),
+                  seenDirs.insert(canonical).inserted else {
+                return
+            }
+            collectedDirs.append(canonical)
+        }
+
+        // 1. Try LaunchServices csstore container paths first (seeded by store hint if cold-start).
+        var lsPaths = WQBridgeLSContainerPaths(nil)
+        if lsPaths == nil || lsPaths?.isEmpty == true,
+           let storeHint = discoverLaunchServicesStoreHint() {
+            log("patch: seeding LaunchServices store hint \(storeHint)")
+            lsPaths = WQBridgeLSContainerPaths(storeHint)
+        }
+        if let lsPaths {
             for path in lsPaths {
-                guard isApplicationContainerPath(path) else { continue }
-                if let label = WQBridgeContainerLabel(path), label == bundleID {
-                    WQBridgeGrant(path)
-                    return ContainerDiscoveryMerger.canonicalPath(path)
-                }
+                appendCandidate(path)
             }
         }
 
-        // Full inode enumerate with dynamic volume max inode (pass 0).
+        if let matched = matchContainerPath(for: bundleID, in: collectedDirs, allowArtifactProbe: true) {
+            WQBridgeGrant(matched)
+            return matched
+        }
+
+        // 2. On iOS 27+, worse_query can grant the Application containers parent directly (<20ms),
+        //    avoiding both the 20s csstore scan and the user-prompted full inode scan.
+        let canonicalRoot = ContainerDiscoveryMerger.canonicalPath(appDataRoot)
+        _ = WQBridgeGrant(canonicalRoot)
+        if let directNames = (try? FileManager.default.contentsOfDirectory(atPath: canonicalRoot)) ?? WQBridgeListDirectory(canonicalRoot, nil) {
+            for name in directNames where UUID(uuidString: name) != nil {
+                appendCandidate((canonicalRoot as NSString).appendingPathComponent(name))
+            }
+        }
+        if let matched = matchContainerPath(for: bundleID, in: collectedDirs, allowArtifactProbe: true) {
+            WQBridgeGrant(matched)
+            return matched
+        }
+
+        // 3. Fallback to full WQBridgeEnumerate (handles LS reverse scan + confirmed full inode scan).
         if let dirs = WQBridgeEnumerate(appDataRoot, 0) {
             for dir in dirs {
-                guard UUID(uuidString: (dir as NSString).lastPathComponent) != nil else { continue }
-                if let label = WQBridgeContainerLabel(dir), label == bundleID {
-                    let canonical = ContainerDiscoveryMerger.canonicalPath(dir)
-                    guard isApplicationContainerPath(canonical) else { continue }
-                    WQBridgeGrant(canonical)
-                    return canonical
+                appendCandidate(dir)
+            }
+            if let matched = matchContainerPath(for: bundleID, in: collectedDirs, allowArtifactProbe: true) {
+                WQBridgeGrant(matched)
+                return matched
+            }
+        }
+
+        return nil
+    }
+
+    private static func matchContainerPath(
+        for bundleID: String,
+        in directories: [String],
+        allowArtifactProbe: Bool
+    ) -> String? {
+        guard !directories.isEmpty else { return nil }
+
+        // Pass 1: Fast csstore lookup first (avoids unnecessary wq_grant calls across 200+ folders),
+        // then confirm with WQBridgeContainerLabel if needed.
+        for dir in directories {
+            if let lsBundle = WQBridgeBundleIDForContainer(dir), lsBundle == bundleID {
+                var st = stat()
+                let exists = FileManager.default.fileExists(atPath: dir) || WQBridgeStatFile(dir, &st)
+                if exists {
+                    if let confirmed = WQBridgeContainerLabel(dir), !confirmed.isEmpty, confirmed != bundleID {
+                        continue
+                    }
+                    return dir
                 }
             }
         }
 
+        for dir in directories {
+            if let label = WQBridgeContainerLabel(dir), label == bundleID {
+                return dir
+            }
+        }
+
+        guard allowArtifactProbe else { return nil }
+
+        // Pass 2: Fallback when xattr and csstore layout cannot identify labels.
+        for dir in directories {
+            if let metadata = readContainerMetadata(containerPath: dir),
+               metadata.bundleID == bundleID {
+                return dir
+            }
+            if matchesContainerArtifactsWQ(dir, bundleID: bundleID) {
+                return dir
+            }
+        }
+        return nil
+    }
+
+    private static func newestLaunchServicesStore(in cacheDirs: [String]) -> String? {
+        var bestPath: String?
+        var bestMtime: Int64 = -1
+        for cacheDir in cacheDirs {
+            _ = WQBridgeGrantAncestors(cacheDir)
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: cacheDir))
+                ?? WQBridgeListDirectory(cacheDir, nil)
+                ?? []
+            for name in names {
+                guard name.hasPrefix("com.apple.LaunchServices-"),
+                      name.hasSuffix(".csstore") else {
+                    continue
+                }
+                let full = (cacheDir as NSString).appendingPathComponent(name)
+                var st = stat()
+                if WQBridgeStatFile(full, &st), (st.st_mode & S_IFMT) == S_IFREG, st.st_size >= 4096 {
+                    let sec = Int64(st.st_mtimespec.tv_sec)
+                    if bestPath == nil || sec > bestMtime {
+                        bestPath = full
+                        bestMtime = sec
+                    }
+                }
+            }
+        }
+        return bestPath
+    }
+
+    private static func discoverLaunchServicesStoreHint() -> String? {
+        var fastDirs: [String] = []
+        var seenDirs = Set<String>()
+        func appendUnique(_ raw: String, into list: inout [String]) {
+            let canonical = ContainerDiscoveryMerger.canonicalPath(raw)
+            guard !canonical.isEmpty, seenDirs.insert(canonical).inserted else { return }
+            list.append(canonical)
+        }
+
+        var serviceLookupError: NSString?
+        if let servicePath = MCMActivateContainerPath(10, "com.apple.lsd", false, &serviceLookupError) {
+            appendUnique((servicePath as NSString).appendingPathComponent("Library/Caches"), into: &fastDirs)
+        }
+        appendUnique("/var/db/lsd", into: &fastDirs)
+        appendUnique("/var/mobile/Library/Caches", into: &fastDirs)
+
+        if let fastHit = newestLaunchServicesStore(in: fastDirs) {
+            return fastHit
+        }
+
+        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
+            var sysDirs: [String] = []
+            let sysRoot = ContainerDiscoveryMerger.canonicalPath(systemDataRoot)
+            _ = WQBridgeGrant(sysRoot)
+            let sysNames = (try? FileManager.default.contentsOfDirectory(atPath: sysRoot))
+                ?? WQBridgeListDirectory(sysRoot, nil)
+                ?? []
+            for name in sysNames where UUID(uuidString: name) != nil {
+                let dir = (sysRoot as NSString).appendingPathComponent(name)
+                let label = WQBridgeContainerLabel(dir) ?? readContainerMetadata(containerPath: dir)?.bundleID
+                if label == "com.apple.lsd" {
+                    appendUnique((dir as NSString).appendingPathComponent("Library/Caches"), into: &sysDirs)
+                }
+            }
+            if let sysHit = newestLaunchServicesStore(in: sysDirs) {
+                return sysHit
+            }
+        }
+
+        return nil
+    }
+
+    private static func matchesContainerArtifactsWQ(_ containerPath: String, bundleID: String) -> Bool {
+        let fm = FileManager.default
+        let hasWQ = shouldUseBadQuery && ExploitSupportPolicy.worseQueryAvailable
+        let lib = (containerPath as NSString).appendingPathComponent("Library")
+
+        func pathExists(_ path: String) -> Bool {
+            if fm.fileExists(atPath: path) { return true }
+            if hasWQ {
+                var st = stat()
+                if WQBridgeStatFile(path, &st) { return true }
+            }
+            return false
+        }
+
+        let probePaths = [
+            ((lib as NSString).appendingPathComponent("Saved Application State") as NSString)
+                .appendingPathComponent("\(bundleID).savedState"),
+            ((lib as NSString).appendingPathComponent("Preferences") as NSString)
+                .appendingPathComponent("\(bundleID).plist"),
+            ((lib as NSString).appendingPathComponent("Cookies") as NSString)
+                .appendingPathComponent("\(bundleID).binarycookies"),
+            ((lib as NSString).appendingPathComponent("WebKit") as NSString)
+                .appendingPathComponent(bundleID)
+        ]
+        for probe in probePaths where pathExists(probe) {
+            return true
+        }
+
+        for snapRel in ["SplashBoard/Snapshots", "Caches/Snapshots"] {
+            let snapDir = (lib as NSString).appendingPathComponent(snapRel)
+            let entries: [String]
+            if let direct = try? fm.contentsOfDirectory(atPath: snapDir) {
+                entries = direct
+            } else if hasWQ, let listed = WQBridgeListDirectory(snapDir, nil) {
+                entries = listed
+            } else {
+                entries = []
+            }
+            if entries.contains(where: { $0 == bundleID || $0.hasPrefix("\(bundleID) - ") }) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func containerExistsAndMatchesBundle(_ canonicalPath: String, bundleID: String) -> Bool {
+        let fm = FileManager.default
+        let hasWQ = shouldUseBadQuery && ExploitSupportPolicy.worseQueryAvailable
+        if hasWQ {
+            var st = stat()
+            guard fm.fileExists(atPath: canonicalPath) || WQBridgeStatFile(canonicalPath, &st) else {
+                return false
+            }
+            if let label = WQBridgeContainerLabel(canonicalPath), !label.isEmpty {
+                return label == bundleID
+            }
+            if let lsBundle = WQBridgeBundleIDForContainer(canonicalPath), !lsBundle.isEmpty {
+                return lsBundle == bundleID
+            }
+        } else {
+            guard fm.fileExists(atPath: canonicalPath) else { return false }
+        }
+        if let meta = readContainerMetadata(containerPath: canonicalPath), !meta.bundleID.isEmpty {
+            return meta.bundleID == bundleID
+        }
+        return matchesContainerArtifactsWQ(canonicalPath, bundleID: bundleID)
+    }
+
+    private static func cachedVerifiedContainerPath(for bundleID: String) -> String? {
+        resolvedPathLock.lock()
+        let mem = resolvedPathCache[bundleID]
+        resolvedPathLock.unlock()
+
+        let candidate = mem ?? UserDefaults.standard.string(forKey: resolvedPathDefaultsPrefix + bundleID)
+        guard let raw = candidate else { return nil }
+        let canonical = ContainerDiscoveryMerger.canonicalPath(raw)
+        guard isApplicationContainerPath(canonical),
+              containerExistsAndMatchesBundle(canonical, bundleID: bundleID) else {
+            resolvedPathLock.lock()
+            resolvedPathCache.removeValue(forKey: bundleID)
+            resolvedPathLock.unlock()
+            UserDefaults.standard.removeObject(forKey: resolvedPathDefaultsPrefix + bundleID)
+            return nil
+        }
+
+        if shouldUseBadQuery && ExploitSupportPolicy.worseQueryAvailable {
+            _ = WQBridgeGrant(canonical)
+        }
+        resolvedPathLock.lock()
+        resolvedPathCache[bundleID] = canonical
+        resolvedPathLock.unlock()
+        return canonical
+    }
+
+    private static func storeResolvedContainerPath(_ path: String, for bundleID: String) {
+        let canonical = ContainerDiscoveryMerger.canonicalPath(path)
+        resolvedPathLock.lock()
+        resolvedPathCache[bundleID] = canonical
+        resolvedPathLock.unlock()
+        UserDefaults.standard.set(canonical, forKey: resolvedPathDefaultsPrefix + bundleID)
+    }
+
+    static func diagnoseUnavailableTarget(bundleID: String) -> String? {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        if v.majorVersion == 27 && ExploitSupportPolicy.isWorseQueryPatched(build: AppInfo.osBuild) {
+            return "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) đã bị Apple vá lỗ hổng worse_query nên không thể mở thư mục dữ liệu ứng dụng khác."
+        }
+
+        if v.majorVersion >= 26 {
+            if !ExploitSupportPolicy.worseQueryAvailable {
+                return "Ứng dụng 3105 thiếu quyền App Group (No App Group) nên worse_query không thể hoạt động trên iOS \(AppInfo.osVersion).\n\nNguyên nhân thường gặp khi ký IPA bằng ESign / GBox / Scarlet / chứng chỉ miễn phí làm mất entitlement com.apple.security.application-groups.\nHãy cài qua AltStore / SideStore / LiveContainer hoặc ký lại bằng chứng chỉ có hỗ trợ App Group."
+            }
+
+            if WQBridgeFullScanWasDeclined() {
+                return "Quá trình quét tìm thư mục Free Fire bị hủy hoặc không thể bật hộp thoại xác nhận.\n\nHãy thử mở tab 'Tệp' để tải danh sách ứng dụng trước, hoặc bấm Áp dụng lại và chọn 'Bắt đầu quét' nếu hệ thống hỏi."
+            }
+
+            let installedVariants: [(id: String, name: String)] = [
+                ("com.dts.freefiremax", "Free Fire MAX"),
+                ("com.dts.freefireth", "Free Fire Quốc tế")
+            ]
+            if bundleID == "com.garena.ffvn",
+               let lsPaths = WQBridgeLSContainerPaths(nil) {
+                for variant in installedVariants {
+                    let found = lsPaths.contains { path in
+                        isApplicationContainerPath(path) && (
+                            WQBridgeBundleIDForContainer(path) == variant.id ||
+                            WQBridgeContainerLabel(path) == variant.id
+                        )
+                    }
+                    if found {
+                        return "Thiết bị đang cài \(variant.name) (\(variant.id)), không phải Free Fire VN (\(bundleID)) nên không thể áp dụng gói mod FFVN."
+                    }
+                }
+            }
+            return nil
+        }
+
+        if v.majorVersion == 17 || v.majorVersion == 18 {
+            if !KernelExploit.hasSandboxAccess() {
+                return "Quyền truy cập ngoài sandbox (kexploit) chưa được kích hoạt trên iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)).\n\nNếu bạn đang dùng iOS 18.7.2 trở lên, cần Jailbreak hoặc TrollStore; nếu ở iOS 17.0–18.7.1, hãy thử mở lại app để chạy lại kexploit."
+            }
+        }
         return nil
     }
 
@@ -174,11 +508,15 @@ enum ContainerStore {
         }
         for dir in dirs {
             guard UUID(uuidString: (dir as NSString).lastPathComponent) != nil else { continue }
-            guard let metadata = readContainerMetadata(containerPath: dir),
-                  metadata.bundleID == bundleID else { continue }
             let canonical = ContainerDiscoveryMerger.canonicalPath(dir)
             guard isApplicationContainerPath(canonical) else { continue }
-            return canonical
+            if let metadata = readContainerMetadata(containerPath: canonical),
+               metadata.bundleID == bundleID {
+                return canonical
+            }
+            if matchesContainerArtifactsWQ(canonical, bundleID: bundleID) {
+                return canonical
+            }
         }
         return nil
     }

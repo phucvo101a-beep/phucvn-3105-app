@@ -254,6 +254,9 @@ enum DevicePatchService {
                    let deniedDetail = LegacyIOS14To16ContainerAccess.diagnoseUnavailableTarget(bundleID: bundleID) {
                     throw PatchPackageError.targetAppAccessDenied(bundleID, deniedDetail)
                 }
+                if let deniedDetail = ContainerStore.diagnoseUnavailableTarget(bundleID: bundleID) {
+                    throw PatchPackageError.targetAppAccessDenied(bundleID, deniedDetail)
+                }
                 throw PatchPackageError.targetAppUnavailable(bundleID)
             }
             if ExploitSupportPolicy.worseQueryAvailable {
