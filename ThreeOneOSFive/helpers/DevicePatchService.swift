@@ -178,7 +178,7 @@ enum DevicePatchService {
     /// targets with the 3 bundled original files from `filegoc`, even if no mod
     /// was previously recorded as applied.
     static func restoreAllToDefaults() throws -> RestoreAllSummary {
-        defer { ReceiptCache.invalidate() }
+        defer { ReceiptCache.invalidate(projectID: nil) }
 
         var restoredReceiptCount = 0
         if let backupRoot = try? PatchProjectLibrary.backupRootURL(),
