@@ -1187,6 +1187,27 @@ private struct PatchProjectDetailView: View {
                 }
 
                 Section(footer: Text(language.text("patch.apply_footer"))) {
+                    PatchApplyToggleRow(
+                        isApplied: receipt != nil,
+                        isWorking: isWorking,
+                        isMaintenance: false,
+                        offTitle: "Bật / Tắt bản chỉnh sửa",
+                        onTitle: "Đang bật (Đã áp dụng)",
+                        offSubtitle: "Gạt bật để áp dụng bản chỉnh sửa",
+                        onSubtitle: "Gạt tắt để khôi phục tệp gốc",
+                        workingApplySubtitle: "Đang áp dụng...",
+                        workingRestoreSubtitle: "Đang khôi phục tệp gốc...",
+                        onToggle: { enable in
+                            if enable {
+                                guard receipt == nil else { return }
+                                apply()
+                            } else {
+                                guard receipt != nil else { return }
+                                prepareRestore()
+                            }
+                        }
+                    )
+
                     Button {
                         showApplyConfirmation = true
                     } label: {
@@ -2778,10 +2799,37 @@ struct ProxyModPresetDetailView: View {
             }
 
             Section(
-                footer: Text("Khi áp dụng, hệ thống sẽ tự động sao lưu dữ liệu gốc của game. Bạn có thể nhấn 'Khôi phục file gốc' bất cứ lúc nào để đưa game về trạng thái nguyên bản.")
+                footer: Text("Khi áp dụng, hệ thống sẽ tự động sao lưu dữ liệu gốc của game. Bạn có thể gạt công tắc Bật/Tắt hoặc nhấn 'Áp dụng' / 'Khôi phục file gốc' bất cứ lúc nào.")
                     .font(.caption2)
                     .compatForegroundStyle(AppTheme.subduedText)
             ) {
+                PatchApplyToggleRow(
+                    isApplied: isApplied,
+                    isWorking: isWorking,
+                    isMaintenance: isMaintenance,
+                    offTitle: "Bật / Tắt Mod",
+                    onTitle: "Đang bật mod (Áp dụng)",
+                    offSubtitle: "Gạt bật để áp dụng vào Free Fire",
+                    onSubtitle: "Gạt tắt để khôi phục file gốc",
+                    workingApplySubtitle: "Đang áp dụng vào Free Fire...",
+                    workingRestoreSubtitle: "Đang khôi phục file gốc...",
+                    onToggle: { enable in
+                        if enable {
+                            guard !isApplied else { return }
+                            if isMaintenance {
+                                alertTitle = "File mod đang bảo trì"
+                                alertMessage = maintenanceMessage
+                                showAlert = true
+                            } else {
+                                applyMod()
+                            }
+                        } else {
+                            guard isApplied else { return }
+                            restoreMod()
+                        }
+                    }
+                )
+
                 Button {
                     showApplyConfirm = true
                 } label: {
@@ -2928,6 +2976,7 @@ struct ProxyModPresetDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
+                    statusToggle.toggle()
                     alertTitle = "Không thể áp dụng"
                     switch error {
                     case .targetAppUnavailable:
@@ -2948,6 +2997,7 @@ struct ProxyModPresetDetailView: View {
             } catch {
                 await MainActor.run {
                     isWorking = false
+                    statusToggle.toggle()
                     alertTitle = "Lỗi không xác định"
                     alertMessage = error.localizedDescription
                     showAlert = true
@@ -2973,12 +3023,61 @@ struct ProxyModPresetDetailView: View {
             } catch {
                 await MainActor.run {
                     isWorking = false
+                    statusToggle.toggle()
                     alertTitle = "Khôi phục thất bại"
                     alertMessage = error.localizedDescription
                     showAlert = true
                 }
             }
         }
+    }
+}
+
+private struct PatchApplyToggleRow: View {
+    let isApplied: Bool
+    let isWorking: Bool
+    let isMaintenance: Bool
+    let offTitle: String
+    let onTitle: String
+    let offSubtitle: String
+    let onSubtitle: String
+    let workingApplySubtitle: String
+    let workingRestoreSubtitle: String
+    let onToggle: (Bool) -> Void
+
+    private var showMaintenanceLock: Bool {
+        isMaintenance && !isApplied
+    }
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { isApplied },
+            set: { enable in
+                guard !isWorking else { return }
+                DevHaptics.light()
+                onToggle(enable)
+            }
+        )) {
+            HStack(spacing: 10) {
+                Image(systemName: isApplied ? "power.circle.fill" : "power.circle")
+                    .font(.system(size: 20, weight: .semibold))
+                    .compatForegroundStyle(showMaintenanceLock ? Color.orange : (isApplied ? AppTheme.success : AppTheme.accent))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isApplied ? onTitle : (isMaintenance ? "Đang bảo trì (tạm khóa)" : offTitle))
+                        .font(.body.weight(.semibold))
+                        .compatForegroundStyle(showMaintenanceLock ? Color.orange : Color.primary)
+                    Text(
+                        isWorking
+                            ? (isApplied ? workingRestoreSubtitle : workingApplySubtitle)
+                            : (isApplied ? onSubtitle : offSubtitle)
+                    )
+                    .font(.caption)
+                    .compatForegroundStyle(isApplied ? AppTheme.success : Color.secondary)
+                }
+            }
+        }
+        .compatTint(AppTheme.success)
+        .disabled(isWorking || showMaintenanceLock)
     }
 }
 

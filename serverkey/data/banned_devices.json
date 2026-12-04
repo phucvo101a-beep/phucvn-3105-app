@@ -1,1 +1,26 @@
-[]
+[
+    {
+        "hwid": "DEV-C3CDCEFF07344FA46BBE32361E64",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-04 15:16:45",
+        "active": true,
+        "source_key": ""
+    },
+    {
+        "hwid": "DEV-066DA972E7D8C9E6D5277462F304",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-04 15:17:15",
+        "active": true,
+        "source_key": ""
+    },
+    {
+        "hwid": "DEV-972FBCA0B6BC289FAA2F9D7E63FE",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-04 15:19:38",
+        "active": true,
+        "source_key": ""
+    }
+]

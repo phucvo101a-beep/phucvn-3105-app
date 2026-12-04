@@ -233,7 +233,7 @@ enum PatchTransaction {
                 var originalDigest: Data?
                 if let backupFilename {
                     let backupURL = transactionDirectory.appendingPathComponent(backupFilename)
-                    try fileManager.copyItem(at: resolved.target, to: backupURL)
+                    try copyFileResilient(from: resolved.target, to: backupURL, fileManager: fileManager)
                     originalDigest = try digestFile(backupURL)
                 }
                 let replacementDigest = digest(resolved.rule.replacementData)
@@ -285,11 +285,7 @@ enum PatchTransaction {
 
         do {
             for resolved in resolvedDirectories where !fileManager.fileExists(atPath: resolved.target.path) {
-                grantAccessForDirectory(at: resolved.target)
-                try fileManager.createDirectory(
-                    at: resolved.target,
-                    withIntermediateDirectories: false
-                )
+                try createDirectoryResilient(at: resolved.target, fileManager: fileManager)
             }
             for (index, resolved) in resolvedRules.enumerated() {
                 try beforeWrite?(index)
@@ -404,7 +400,7 @@ enum PatchTransaction {
                         let backup = transactionDirectory.appendingPathComponent(backupFilename)
                         try atomicCopy(backup, to: item.target, fileManager: fileManager)
                     } else if fileManager.fileExists(atPath: item.target.path) {
-                        try fileManager.removeItem(at: item.target)
+                        try removeFileResilient(at: item.target, fileManager: fileManager)
                     }
                 }
                 journal.status = .restored
@@ -715,7 +711,7 @@ enum PatchTransaction {
                     continue
                 }
                 let snapshotURL = recoveryDirectory.appendingPathComponent("\(index).current")
-                try fileManager.copyItem(at: item.target, to: snapshotURL)
+                try copyFileResilient(from: item.target, to: snapshotURL, fileManager: fileManager)
                 guard try digestFile(snapshotURL) == digestFile(item.target) else {
                     throw PatchPackageError.restoreFailed
                 }
@@ -738,7 +734,7 @@ enum PatchTransaction {
                     if snapshot.existed, let snapshotURL = snapshot.snapshotURL {
                         try atomicCopy(snapshotURL, to: snapshot.target, fileManager: fileManager)
                     } else if fileManager.fileExists(atPath: snapshot.target.path) {
-                        try fileManager.removeItem(at: snapshot.target)
+                        try removeFileResilient(at: snapshot.target, fileManager: fileManager)
                     }
                 }
                 try? fileManager.removeItem(at: recoveryDirectory)
@@ -822,7 +818,7 @@ enum PatchTransaction {
                 let backup = transactionDirectory.appendingPathComponent(backupFilename)
                 try atomicCopy(backup, to: target, fileManager: fileManager)
             } else if fileManager.fileExists(atPath: target.path) {
-                try fileManager.removeItem(at: target)
+                try removeFileResilient(at: target, fileManager: fileManager)
             }
         }
 
@@ -945,12 +941,9 @@ enum PatchTransaction {
             if let protection = current[.protectionKey] { attributes[.protectionKey] = protection }
         }
         guard fileManager.createFile(atPath: staging.path, contents: data, attributes: attributes) else {
-            // iOS 27 fallback: if staging+rename fails, try in-place write via WQBridge.
-            if ExploitSupportPolicy.worseQueryAvailable {
-                let nsData = data as NSData
-                if WQBridgeWriteFile(target.path, nsData as Data, nil) {
-                    return
-                }
+            // iOS 26.7/27 fallback: if staging+rename fails, try in-place write or create via WQBridge.
+            if wqWriteOrCreateFile(data, to: target, fileManager: fileManager) {
+                return
             }
             throw PatchPackageError.applyFailed
         }
@@ -959,13 +952,10 @@ enum PatchTransaction {
         try handle.synchronize()
         try handle.close()
         guard rename(staging.path, target.path) == 0 else {
-            // iOS 27 fallback: rename may fail even with grants.
-            if ExploitSupportPolicy.worseQueryAvailable {
-                let nsData = data as NSData
-                if WQBridgeWriteFile(target.path, nsData as Data, nil) {
-                    try? fileManager.removeItem(at: staging)
-                    return
-                }
+            // iOS 26.7/27 fallback: rename may fail even with grants.
+            if wqWriteOrCreateFile(data, to: target, fileManager: fileManager) {
+                try? fileManager.removeItem(at: staging)
+                return
             }
             throw PatchPackageError.applyFailed
         }
@@ -1004,7 +994,7 @@ enum PatchTransaction {
             guard rename(staging.path, target.path) == 0 else {
                 if ExploitSupportPolicy.worseQueryAvailable,
                    let sourceData = (try? Data(contentsOf: source)) ?? WQBridgeReadFile(source.path, 256 * 1024 * 1024, nil),
-                   WQBridgeWriteFile(target.path, sourceData, nil) {
+                   wqWriteOrCreateFile(sourceData, to: target, fileManager: fileManager) {
                     return
                 }
                 throw PatchPackageError.restoreFailed
@@ -1014,7 +1004,7 @@ enum PatchTransaction {
         } catch {
             if ExploitSupportPolicy.worseQueryAvailable,
                let sourceData = (try? Data(contentsOf: source)) ?? WQBridgeReadFile(source.path, 256 * 1024 * 1024, nil),
-               WQBridgeWriteFile(target.path, sourceData, nil) {
+               wqWriteOrCreateFile(sourceData, to: target, fileManager: fileManager) {
                 return
             }
             throw PatchPackageError.restoreFailed
@@ -1037,13 +1027,85 @@ enum PatchTransaction {
 
     private static func digestFile(_ url: URL) throws -> Data {
         grantAccessForIO(at: url)
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 1_024 * 1_024), !chunk.isEmpty {
-            hasher.update(data: chunk)
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            var hasher = SHA256()
+            while let chunk = try handle.read(upToCount: 1_024 * 1_024), !chunk.isEmpty {
+                hasher.update(data: chunk)
+            }
+            return Data(hasher.finalize())
+        } catch {
+            if ExploitSupportPolicy.worseQueryAvailable,
+               let data = WQBridgeReadFile(url.path, 256 * 1024 * 1024, nil) {
+                return digest(data)
+            }
+            throw error
         }
-        return Data(hasher.finalize())
+    }
+
+    private static func copyFileResilient(
+        from source: URL,
+        to destination: URL,
+        fileManager: FileManager
+    ) throws {
+        grantAccessForIO(at: source)
+        do {
+            try fileManager.copyItem(at: source, to: destination)
+        } catch {
+            if ExploitSupportPolicy.worseQueryAvailable,
+               let data = WQBridgeReadFile(source.path, 256 * 1024 * 1024, nil) {
+                try data.write(to: destination, options: .atomic)
+                return
+            }
+            throw error
+        }
+    }
+
+    private static func createDirectoryResilient(
+        at url: URL,
+        fileManager: FileManager
+    ) throws {
+        grantAccessForDirectory(at: url)
+        do {
+            try fileManager.createDirectory(at: url, withIntermediateDirectories: false)
+        } catch {
+            if ExploitSupportPolicy.worseQueryAvailable,
+               WQBridgeCreateDirectory(url.path, nil) {
+                return
+            }
+            throw error
+        }
+    }
+
+    private static func removeFileResilient(
+        at url: URL,
+        fileManager: FileManager
+    ) throws {
+        grantAccessForIO(at: url)
+        do {
+            try fileManager.removeItem(at: url)
+        } catch {
+            if ExploitSupportPolicy.worseQueryAvailable,
+               WQBridgeDeleteFile(url.path, nil) {
+                return
+            }
+            throw error
+        }
+    }
+
+    private static func wqWriteOrCreateFile(
+        _ data: Data,
+        to target: URL,
+        fileManager: FileManager
+    ) -> Bool {
+        guard ExploitSupportPolicy.worseQueryAvailable else { return false }
+        var st = stat()
+        let exists = fileManager.fileExists(atPath: target.path) || WQBridgeStatFile(target.path, &st)
+        if exists, WQBridgeWriteFile(target.path, data, nil) {
+            return true
+        }
+        return WQBridgeCreateFile(target.path, data, nil)
     }
 
     private static func containerFingerprint(_ url: URL) -> Data {

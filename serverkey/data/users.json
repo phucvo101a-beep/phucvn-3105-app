@@ -1,1 +1,18 @@
-[]
+[
+    {
+        "id": "u1",
+        "username": "qdaimmo",
+        "password": "$argon2id$v=19$m=65536,t=4,p=1$bjdVWmtBa3RWNFE3M0VzNg$Ii2nWQcKCS1sH47CuiJa0yeJZIqIZA0MaJGuxDOn2Lo",
+        "role": "admin",
+        "hwid": "DEV-972FBCA0B6BC289FAA2F9D7E63FE",
+        "device_fp_hash": "fba6e74301cbc27799ad195d09dc05f4e9405820e0d3c2c4be2e4da7921c4290",
+        "device_label": "iPhone • Safari",
+        "active_session_token": "6d04c9e1ec7b800750c6a3fe3114cb5c3cf640e588258a37f1452cdaacb63c26",
+        "active_ua_hash": "f8950e737df0646e783fc2e0ae53f809fa0bf81a035e215bcf582cbe0af4597c",
+        "is_active": true,
+        "expiry_date": "permanent",
+        "last_login": "2026-12-04 15:19:38",
+        "last_ip": "2.2.2.2",
+        "is_hwid_blocked": false
+    }
+]
