@@ -22,5 +22,21 @@
         "banned_at": "2026-12-04 15:19:38",
         "active": true,
         "source_key": ""
+    },
+    {
+        "hwid": "DEV-927E9A3A7BC3CC0323EFDA61E5EC",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-04 15:51:19",
+        "active": true,
+        "source_key": ""
+    },
+    {
+        "hwid": "DEV-FA2938F595CB8CFBFF5C8F7E0951",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-04 15:55:56",
+        "active": true,
+        "source_key": ""
     }
 ]

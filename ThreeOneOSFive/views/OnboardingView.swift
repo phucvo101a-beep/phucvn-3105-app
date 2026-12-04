@@ -157,7 +157,7 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 14", value: ExploitSupportPolicy.verifiedIOS14Range, color: .green)
-                versionRow(icon: "checkmark.circle.fill", title: "iOS 15", value: ExploitSupportPolicy.verifiedIOS15Range, color: .green)
+                versionRow(icon: "exclamationmark.triangle.fill", title: "iOS 15", value: ExploitSupportPolicy.verifiedIOS15Range, color: .orange)
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 16", value: ExploitSupportPolicy.verifiedIOS16Range, color: .green)
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 17", value: ExploitSupportPolicy.verifiedIOS17Range, color: .green)
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 18", value: ExploitSupportPolicy.verifiedIOS18Range, color: .green)
@@ -165,17 +165,24 @@ struct OnboardingView: View {
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 27", value: ExploitSupportPolicy.verifiedIOS27Range, color: .green)
             }
 
+            let v = AppInfo.versionTuple
             let isCurrentDeviceSupported = ExploitSupportPolicy.isSupported(
-                major: AppInfo.versionTuple.major,
-                minor: AppInfo.versionTuple.minor,
-                patch: AppInfo.versionTuple.patch,
+                major: v.major,
+                minor: v.minor,
+                patch: v.patch,
                 build: AppInfo.osBuild
             )
+            let hasDirectSupport = v.major >= 26
+                ? isCurrentDeviceSupported
+                : (ExploitSupportPolicy.supportsKernelExploit(major: v.major, minor: v.minor, patch: v.patch) || KernelExploit.hasSandboxAccess())
+            let statusSuffix: String = !isCurrentDeviceSupported
+                ? ""
+                : (hasDirectSupport ? " — Hỗ trợ trực tiếp" : " — Cần Jailbreak / TrollStore")
 
             HStack(spacing: 8) {
-                Image(systemName: isCurrentDeviceSupported ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .compatForegroundStyle(isCurrentDeviceSupported ? Color.green : Color.orange)
-                Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild) + (isCurrentDeviceSupported ? " — Đã tương thích" : ""))
+                Image(systemName: isCurrentDeviceSupported ? (hasDirectSupport ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") : "xmark.octagon.fill")
+                    .compatForegroundStyle(isCurrentDeviceSupported ? (hasDirectSupport ? Color.green : Color.orange) : Color.red)
+                Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild) + statusSuffix)
                     .font(.caption.weight(.medium))
                     .compatForegroundStyle(isCurrentDeviceSupported ? Color.primary : Color.secondary)
             }

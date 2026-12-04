@@ -22,6 +22,13 @@
 		3105A223 /* kutils.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A083; };
 		3105A224 /* vnode.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A084; };
 		3105A225 /* sandbox_escape.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A085; };
+		3105KE01 /* cicuta_virosa.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105KF01; };
+		3105KE02 /* cicuta_log.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105KF02; };
+		3105KE03 /* descriptors_utils.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105KF03; };
+		3105KE04 /* exploit_utilities.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105KF04; };
+		3105KE05 /* fake_element_spray.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105KF05; };
+		3105KE06 /* voucher_utils.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105KF06; };
+		3105KE07 /* kfd_bridge.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105KF07; };
 		3105A226 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A098; };
         3105M200 /* NavigationChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M100; };
 		3105A227 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A099; };
@@ -167,6 +174,20 @@
 		3105A095 /* sandbox_escape.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = sandbox_escape.h; sourceTree = "<group>"; };
 		3105A096 /* machine_info.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = machine_info.h; sourceTree = "<group>"; };
 		3105A097 /* xpaci.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = xpaci.h; sourceTree = "<group>"; };
+		3105KF01 /* cicuta_virosa.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cicuta_virosa.c; sourceTree = "<group>"; };
+		3105KF02 /* cicuta_log.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cicuta_log.c; sourceTree = "<group>"; };
+		3105KF03 /* descriptors_utils.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = descriptors_utils.c; sourceTree = "<group>"; };
+		3105KF04 /* exploit_utilities.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = exploit_utilities.c; sourceTree = "<group>"; };
+		3105KF05 /* fake_element_spray.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = fake_element_spray.c; sourceTree = "<group>"; };
+		3105KF06 /* voucher_utils.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = voucher_utils.c; sourceTree = "<group>"; };
+		3105KF07 /* kfd_bridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = kfd_bridge.c; sourceTree = "<group>"; };
+		3105KF11 /* cicuta_virosa.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = cicuta_virosa.h; sourceTree = "<group>"; };
+		3105KF12 /* cicuta_log.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = cicuta_log.h; sourceTree = "<group>"; };
+		3105KF13 /* descriptors_utils.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = descriptors_utils.h; sourceTree = "<group>"; };
+		3105KF14 /* exploit_utilities.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = exploit_utilities.h; sourceTree = "<group>"; };
+		3105KF15 /* fake_element_spray.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = fake_element_spray.h; sourceTree = "<group>"; };
+		3105KF16 /* voucher_utils.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = voucher_utils.h; sourceTree = "<group>"; };
+		3105KF17 /* kfd_bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = kfd_bridge.h; sourceTree = "<group>"; };
 		3105A098 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
         3105M100 /* NavigationChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationChrome.swift; sourceTree = "<group>"; };
 		3105A099 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
@@ -430,8 +451,38 @@
 				3105A095 /* sandbox_escape.h */,
 				3105A096 /* machine_info.h */,
 				3105A097 /* xpaci.h */,
+				3105KG01 /* cicuta14 */,
+				3105KG02 /* kfd16 */,
 			);
 			path = kexploit;
+			sourceTree = "<group>";
+		};
+		3105KG01 /* cicuta14 */ = {
+			isa = PBXGroup;
+			children = (
+				3105KF01 /* cicuta_virosa.c */,
+				3105KF11 /* cicuta_virosa.h */,
+				3105KF02 /* cicuta_log.c */,
+				3105KF12 /* cicuta_log.h */,
+				3105KF03 /* descriptors_utils.c */,
+				3105KF13 /* descriptors_utils.h */,
+				3105KF04 /* exploit_utilities.c */,
+				3105KF14 /* exploit_utilities.h */,
+				3105KF05 /* fake_element_spray.c */,
+				3105KF15 /* fake_element_spray.h */,
+				3105KF06 /* voucher_utils.c */,
+				3105KF16 /* voucher_utils.h */,
+			);
+			path = cicuta14;
+			sourceTree = "<group>";
+		};
+		3105KG02 /* kfd16 */ = {
+			isa = PBXGroup;
+			children = (
+				3105KF07 /* kfd_bridge.c */,
+				3105KF17 /* kfd_bridge.h */,
+			);
+			path = kfd16;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -587,6 +638,13 @@
 				3105WQ02,
 				3105WQ03,
 				3105WQ04,
+				3105KE01,
+				3105KE02,
+				3105KE03,
+				3105KE04,
+				3105KE05,
+				3105KE06,
+				3105KE07,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

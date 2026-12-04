@@ -4,4 +4,6 @@
 #import "kexploit/kexploit_opa334.h"
 #import "kexploit/sandbox_escape.h"
 #import "kexploit/kutils.h"
+#import "kexploit/cicuta14/cicuta_virosa.h"
+#import "kexploit/kfd16/kfd_bridge.h"
 #import "helpers/AppIconHelper.h"
