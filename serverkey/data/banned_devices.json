@@ -38,5 +38,13 @@
         "banned_at": "2026-12-04 15:55:56",
         "active": true,
         "source_key": ""
+    },
+    {
+        "hwid": "DEV-CB44A10D31AF482255151B13D99E",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-04 17:24:56",
+        "active": true,
+        "source_key": ""
     }
 ]

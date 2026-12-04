@@ -2256,6 +2256,15 @@ struct ProxyModPreset: Identifiable {
             detailDescription: "Tối ưu hóa độ nhạy và hỗ trợ ghim tâm cân đối chuẩn R8 khi giao tranh trong Free Fire."
         ),
         ProxyModPreset(
+            id: UUID(uuidString: "A7E3C914-8B2D-4F61-9C05-3D8E1A74B2F8") ?? UUID(),
+            category: .aim,
+            name: "CÂN CHECK R8 ANTENA",
+            fileName: "Can_Check_R8_Antena_PhucVN_FFVN.3105",
+            iconName: "antenna.radiowaves.left.and.right",
+            subtitle: "Hỗ trợ kéo tâm Cân Check R8 & Antena • Free Fire",
+            detailDescription: "Kết hợp tối ưu độ nhạy ghim tâm cân đối chuẩn R8 và cột Antena định vị đối thủ tầm xa trong Free Fire."
+        ),
+        ProxyModPreset(
             id: UUID(uuidString: "7EEDB6F5-3FE1-458C-B3A1-E39D72815AAA") ?? UUID(),
             category: .modskin,
             name: "MODSKIN 1",
