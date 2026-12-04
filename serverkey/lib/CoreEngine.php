@@ -92,7 +92,7 @@ final class CoreEngine {
         return $out;
     }
 
-    private const MAX_CLOCK_SKEW = 180;
+    private const MAX_CLOCK_SKEW = 300;
 
     private string $x25519Priv;
     private string $ed25519Seed;
@@ -254,7 +254,7 @@ final class CoreEngine {
             return [400, ['error' => 'Malformed cryptographic header fields']];
         }
 
-        if (!self::checkRateLimit("ip:$clientIp", 60, 60, 120, $now) || !self::checkRateLimit("fp:$fpHex", 60, 35, 180, $now)) {
+        if (!self::checkRateLimit("ip:$clientIp", 60, 240, 60, $now) || !self::checkRateLimit("fp:$fpHex", 60, 45, 90, $now)) {
             addLog('RATE_LIMIT', '', $op, $clientIp, $fpHex);
             return [429, ['error' => 'Too many requests']];
         }

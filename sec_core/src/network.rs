@@ -321,7 +321,8 @@ fn read_http_response<R: Read>(reader: &mut R, deadline: Instant) -> Result<Vec<
     Ok(buf)
 }
 
-/// Sends an encrypted HTTP/1.1 POST request over pinned TLS to `https://<domain><path>`.
+/// Sends an encrypted HTTP/1.1 POST request over pinned TLS to `https://<domain><path>`
+/// with bounded automatic retries on transient cellular/CDN timeouts and 5xx/429 responses.
 pub fn post_encrypted_json(
     domain: &str,
     path: &str,
@@ -334,13 +335,49 @@ pub fn post_encrypted_json(
         return Err(obfstr!("SPKI pin missing in pinned release build").to_string());
     }
 
-    let overall_deadline = Instant::now() + Duration::from_secs(9);
+    let mut last_err = String::new();
+    for attempt in 0..3 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(300 * attempt as u64));
+        }
+        match post_encrypted_json_once(domain, path, json_body, primary_pin, backup_pin) {
+            Ok(body) => return Ok(body),
+            Err(err) => {
+                let retryable = err.starts_with("HTTP 429:")
+                    || err.starts_with("HTTP 5")
+                    || err.starts_with("HTTP 0:")
+                    || err.contains("timeout")
+                    || err.contains("timed out")
+                    || err.contains("TCP connect")
+                    || err.contains("DNS ")
+                    || err.contains("TLS read")
+                    || err.contains("TLS write")
+                    || err.contains("Empty TLS response")
+                    || err.contains("Truncated HTTP chunk");
+                last_err = err;
+                if !retryable {
+                    break;
+                }
+            }
+        }
+    }
+    Err(last_err)
+}
+
+fn post_encrypted_json_once(
+    domain: &str,
+    path: &str,
+    json_body: &str,
+    primary_pin: [u8; 32],
+    backup_pin: [u8; 32],
+) -> Result<String, String> {
+    let overall_deadline = Instant::now() + Duration::from_secs(8);
     let tcp_stream = connect_tcp_any(domain, 443, overall_deadline)?;
     tcp_stream
-        .set_read_timeout(Some(Duration::from_secs(4)))
+        .set_read_timeout(Some(Duration::from_secs(6)))
         .map_err(|e| e.to_string())?;
     tcp_stream
-        .set_write_timeout(Some(Duration::from_secs(4)))
+        .set_write_timeout(Some(Duration::from_secs(5)))
         .map_err(|e| e.to_string())?;
 
     let verifier = Arc::new(SpkiPinningVerifier {
@@ -411,6 +448,10 @@ pub fn post_encrypted_json(
     if status_code >= 400 || status_code == 0 {
         let preview = if body_text.trim_start().starts_with('<') {
             "Máy chủ từ chối truy cập hoặc đang chặn API (HTML response)"
+        } else if status_code == 403 && body_text.contains("Timestamp outside permitted skew") {
+            "Giờ hệ thống trên máy bị lệch quá 5 phút — hãy bật Tự động đặt ngày & giờ"
+        } else if status_code == 429 {
+            "Máy chủ đang giới hạn tốc độ tạm thời — vui lòng thử lại sau vài giây"
         } else {
             body_text.trim()
         };

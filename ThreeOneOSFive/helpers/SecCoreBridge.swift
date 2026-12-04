@@ -260,7 +260,9 @@ final class SecCoreBridge {
         let code = (dict["code"] as? String) ?? "UNKNOWN"
         let msg = (dict["message"] as? String) ?? "Lỗi xác thực."
         if !ok {
-            wipeSession()
+            if code != "NETWORK_ERROR" {
+                wipeSession()
+            }
             if code == "TAMPER_DETECTED" { return .tampered(message: msg) }
             if code == "CRYPTO_ERROR" {
                 return .cryptoError(message: "Xác thực chữ ký / giải mã máy chủ thất bại: \(msg)")

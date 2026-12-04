@@ -144,6 +144,7 @@ final class KeyAuthManager: ObservableObject {
     private var heartbeatTimer: Timer? = nil
     private var checkingTimer: Timer? = nil
     private var lastTicketCheckUptime: TimeInterval = 0
+    private var lastHeartbeatUptime: TimeInterval = 0
     private var bootstrapGeneration: UInt64 = 0
     private var activationGeneration: UInt64 = 0
     private var isBootstrapping: Bool = false
@@ -182,7 +183,7 @@ final class KeyAuthManager: ObservableObject {
             self.isBootstrapping = false
             self.isVerifying = false
             SecCoreBridge.shared.wipeSession()
-            let msg = "Quá thời gian thiết lập kênh bảo mật đầu cuối (12s). Vui lòng kiểm tra kết nối mạng và thử lại."
+            let msg = "Quá thời gian thiết lập kênh bảo mật đầu cuối (20s). Vui lòng kiểm tra kết nối mạng và thử lại."
             self.errorMessage = msg
             self.gatePhase = .connectionError(message: msg)
         }
@@ -198,7 +199,7 @@ final class KeyAuthManager: ObservableObject {
                 return
             }
             self.checkingElapsedSeconds += 1
-            if self.checkingElapsedSeconds >= 12 {
+            if self.checkingElapsedSeconds >= 20 {
                 self.handleCheckingTimeoutFallback()
             }
         }
@@ -232,13 +233,13 @@ final class KeyAuthManager: ObservableObject {
             }
 
             // Fail-safe watchdog timeout: guarantees infinite Checking spinner never stalls UI.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20.0) { [weak self] in
                 guard let self, self.isBootstrapping, self.bootstrapGeneration == gen else { return }
                 self.stopCheckingTimer()
                 self.isBootstrapping = false
                 self.isVerifying = false
                 SecCoreBridge.shared.wipeSession()
-                let msg = "Quá thời gian kết nối máy chủ bảo mật (12s). Vui lòng kiểm tra mạng và thử lại."
+                let msg = "Quá thời gian kết nối máy chủ bảo mật (20s). Vui lòng kiểm tra mạng và thử lại."
                 self.errorMessage = msg
                 self.gatePhase = .connectionError(message: msg)
             }
@@ -323,12 +324,12 @@ final class KeyAuthManager: ObservableObject {
                 self.startCheckingTimer()
             }
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20.0) { [weak self] in
                 guard let self, self.isVerifying, self.activationGeneration == gen else { return }
                 self.stopCheckingTimer()
                 self.isVerifying = false
                 SecCoreBridge.shared.wipeSession()
-                let msg = "Hết thời gian phản hồi từ máy chủ kích hoạt (12s). Vui lòng thử lại."
+                let msg = "Hết thời gian phản hồi từ máy chủ kích hoạt (20s). Vui lòng thử lại."
                 self.errorMessage = msg
                 self.gatePhase = .requiresKey
             }
@@ -404,6 +405,9 @@ final class KeyAuthManager: ObservableObject {
     func verifyLiveSessionOnForeground() {
         switch gatePhase {
         case .unlocked:
+            let now = ProcessInfo.processInfo.systemUptime
+            guard (now - lastHeartbeatUptime) >= 20.0 else { return }
+            lastHeartbeatUptime = now
             performHeartbeat()
         case .connectionError, .serverClosed, .deviceBanned, .forceUpdate:
             bootstrapCheck(force: true)
@@ -415,6 +419,7 @@ final class KeyAuthManager: ObservableObject {
     }
 
     private func performHeartbeat() {
+        lastHeartbeatUptime = ProcessInfo.processInfo.systemUptime
         DispatchQueue.global(qos: .utility).async {
             let outcome = SecCoreBridge.shared.heartbeat()
             DispatchQueue.main.async {
