@@ -31,7 +31,7 @@
 "onboarding.install_message" = "PHUCVN IPA DEV cần phương thức ký được hỗ trợ để truy cập các tính năng của thiết bị.";
 "onboarding.install_ok" = "iOS 26–27 (worse_query): hoạt động với phương thức ký giữ quyền App Group (AltStore, SideStore, Impactor, TrollStore hoặc ESign/Feather dùng profile có App Group).";
 "onboarding.install_bad" = "Sideloadly và chứng chỉ wildcard (*) thường không gắn App Group nên sẽ không truy cập được container trên iOS 26–27.";
-"onboarding.install_jailbreak" = "Trên iOS 14 đến iOS 27.3 beta 1 (24C5037i), PHUCVN IPA DEV hỗ trợ TrollStore / Jailbreak trên iOS 14–16 và hoạt động ổn định trên iOS 16–27.3 beta 1 chưa jailbreak.";
+"onboarding.install_jailbreak" = "PHUCVN IPA DEV chỉ hỗ trợ từ iOS 17.0 đến iOS 27.2.1 (kexploit trên iOS 17.0–18.7.1, JB trên 18.7.2+, worse_query trên iOS 26.0–27.2.1).";
 "onboarding.install_footer" = "Hãy dùng chứng chỉ được hỗ trợ trên thiết bị chưa jailbreak trước khi tiếp tục.";
 
 "dashboard.exploit_access" = "Quyền exploit";
@@ -47,14 +47,14 @@
 "dashboard.device_name" = "Tên thiết bị";
 "dashboard.hardware_model" = "Model phần cứng";
 "dashboard.access_footer" = "App chỉ báo thành công sau khi tệp hệ thống thực sự mở được ở chế độ đọc và ghi.";
-"dashboard.unsupported_footer" = "iOS %@ (%@) nằm ngoài phạm vi đã xác minh. Hỗ trợ: iOS 14.0–14.8.1, iOS 15.0–15.8.x, iOS 16.0–16.7.x, iOS 17.0–17.7.x, iOS 18.0–18.7.10, iOS 26.0–26.7.x và iOS 27.0–27.3 beta 1.";
+"dashboard.unsupported_footer" = "iOS %@ (%@) nằm ngoài phạm vi hỗ trợ (chỉ nhận iOS 17.0–27.2.1: iOS 17.0–17.7.x, iOS 18.0–18.7.x, iOS 26.0–26.7.2 và iOS 27.0–27.2.1).";
 "dashboard.app_browser" = "Duyệt dữ liệu ứng dụng";
 "dashboard.browser" = "Trình duyệt file";
 "dashboard.open_browser" = "Mở trình duyệt file";
 "dashboard.browser_footer" = "Duyệt và đọc dữ liệu từ mọi ứng dụng và system container trên thiết bị.";
 "dashboard.device_actions_warning" = "Hãy lưu thay đổi trước khi khởi động lại thiết bị.";
 "dashboard.unsupported_device" = "Thiết bị không được hỗ trợ";
-"dashboard.unsupported_message" = "iOS %@ chưa được hỗ trợ.\n\nCác phiên bản hiện được hỗ trợ:\n• iOS 14.0–14.8.1\n• iOS 15.0–15.8.x\n• iOS 16.0–16.7.x\n• iOS 17.0–17.7.x\n• iOS 18.0–18.7.10\n• iOS 26.0–26.7.x\n• iOS 27.0–27.3 beta 1 (tới build 24C5037i)";
+"dashboard.unsupported_message" = "iOS %@ chưa được hỗ trợ.\n\nPhạm vi được hỗ trợ (iOS 17.0–27.2.1):\n• iOS 17.0–17.7.x\n• iOS 18.0–18.7.x\n• iOS 26.0–26.7.2\n• iOS 27.0–27.2.1";
 "dashboard.installation" = "Cài đặt ứng dụng";
 "dashboard.kernel_status" = "Trạng thái kernel";
 "dashboard.kernel_running" = "Đang kích hoạt…";
@@ -242,7 +242,7 @@
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "Developer Beta %lld · %@";
 "settings.developer_public_beta_build" = "Developer Beta %lld / Public Beta %lld · %@";
-"settings.supported_range_summary" = "Đã xác minh: iOS 14.0–14.8.1, iOS 15.0–15.8.x, iOS 16.0–16.7.x, iOS 17.0–17.7.x, iOS 18.0–18.7.10, iOS 26.0–26.7.x và iOS 27.0–27.3 beta 1.";
+"settings.supported_range_summary" = "Đã xác minh (17.0–27.2.1): iOS 17.0–17.7.x, iOS 18.0–18.7.x, iOS 26.0–26.7.2 và iOS 27.0–27.2.1.";
 
 "kernel.section_title" = "Kernel Exploit";
 "kernel.run_exploit" = "Chạy Kernel Exploit";
@@ -252,7 +252,7 @@
 "kernel.footer_warning" = "Chỉ chạy trong RAM (không tồn tại sau reboot). Nếu thất bại, hãy mở lại app rồi thử lại.";
 "kernel.auto_run" = "Tự chạy khi mở app";
 "kernel.failed_requires_relaunch" = "Mở lại app trước khi thử lại.";
-"settings.supported_versions_footer" = "Hỗ trợ tới iOS 27.3 beta 1 (24C5037i). Từ iOS 27.3 beta 2 (24C5049d) trở đi, Apple đã vá kỹ thuật worse_query.";
+"settings.supported_versions_footer" = "Chỉ nhận iOS 17.0 đến iOS 27.2.1. Từ iOS 27.2.2+ / 27.3 beta 2 (24C5049d) trở đi không được hỗ trợ.";
 "settings.sandbox_token" = "Token sandbox";
 "settings.generate_token" = "Tạo token";
 "settings.token_footer" = "Khả dụng sau khi exploit cấp quyền thành công.";

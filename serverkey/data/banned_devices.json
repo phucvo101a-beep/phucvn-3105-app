@@ -110,5 +110,29 @@
         "banned_at": "2026-12-04 23:52:23",
         "active": true,
         "source_key": ""
+    },
+    {
+        "hwid": "DEV-A561CB13555695501DF8547C6EF0",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-05 08:07:52",
+        "active": true,
+        "source_key": ""
+    },
+    {
+        "hwid": "DEV-79C37389AC1FE4CDF02A9390A0A7",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-05 08:08:20",
+        "active": true,
+        "source_key": ""
+    },
+    {
+        "hwid": "DEV-97C678177815574985A45C8EEFD7",
+        "reason": "test ban",
+        "banned_by": "admin",
+        "banned_at": "2026-12-05 09:21:08",
+        "active": true,
+        "source_key": ""
     }
 ]

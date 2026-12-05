@@ -95,9 +95,6 @@ enum ContainerStore {
     private static let resolvedPathDefaultsPrefix = "ContainerStore.ResolvedAppPath."
 
     static func resolveAppContainerPath(bundleID: String) -> String? {
-        if LegacyIOS14To16ContainerAccess.isLegacyIOSRange {
-            return LegacyIOS14To16ContainerAccess.resolveAppContainerPath(bundleID: bundleID)
-        }
         guard (try? PatchPathValidator.canonicalBundleIdentifier(bundleID)) == bundleID else {
             return nil
         }
@@ -827,9 +824,6 @@ enum ContainerStore {
     }
 
     static func isApplicationContainerPath(_ path: String) -> Bool {
-        if LegacyIOS14To16ContainerAccess.isLegacyIOSRange {
-            return LegacyIOS14To16ContainerAccess.isApplicationContainerPath(path)
-        }
         let canonicalRoot = ContainerDiscoveryMerger.canonicalPath(appDataRoot)
         let canonicalPath = ContainerDiscoveryMerger.canonicalPath(path)
         guard canonicalPath.hasPrefix(canonicalRoot + "/") else { return false }

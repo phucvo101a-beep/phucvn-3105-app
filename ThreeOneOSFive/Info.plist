@@ -141,6 +141,6 @@
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>MinimumOSVersion</key>
-    <string>14.0</string>
+    <string>17.0</string>
 </dict>
 </plist>

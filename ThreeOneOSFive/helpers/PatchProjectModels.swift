@@ -326,8 +326,6 @@ enum PatchPathValidator {
         let root = canonicalFileURL(containerRoot)
 
         let validApplicationRoot = root.deletingLastPathComponent().path == applicationRoot
-            || (LegacyIOS14To16ContainerAccess.isLegacyIOSRange
-                && LegacyIOS14To16ContainerAccess.isApplicationContainerPath(root.path))
         guard validApplicationRoot,
               UUID(uuidString: root.lastPathComponent) != nil
         else {

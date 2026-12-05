@@ -2,16 +2,16 @@
     {
         "id": "u1",
         "username": "qdaimmo",
-        "password": "$argon2id$v=19$m=65536,t=4,p=1$OVUyM3MzVDlwNW1SUmZONA$92pboER8TvTs8CZN/DrCVEC6HifDk9ZxvEHnmtsTzyM",
+        "password": "$argon2id$v=19$m=65536,t=4,p=1$N1FOU1JSQndZakJ4RHlBRQ$sdW7QQbisqYt6wdsu8Iw3WPZr760DO9bnjpx8Oxochk",
         "role": "admin",
-        "hwid": "DEV-CC7EAF79DDA080327BCE3EF403E5",
+        "hwid": "DEV-97C678177815574985A45C8EEFD7",
         "device_fp_hash": "fba6e74301cbc27799ad195d09dc05f4e9405820e0d3c2c4be2e4da7921c4290",
         "device_label": "iPhone • Safari",
-        "active_session_token": "f4268ffef91ec39a3b1344b948e9826a356b92a3634c3f82ec2554304f23c61c",
+        "active_session_token": "787c9fd97be6c9c07bd9406ef7e5a6da2c1aa52f33e10c92f457ad9df9c38668",
         "active_ua_hash": "f8950e737df0646e783fc2e0ae53f809fa0bf81a035e215bcf582cbe0af4597c",
         "is_active": true,
         "expiry_date": "permanent",
-        "last_login": "2026-12-04 23:52:23",
+        "last_login": "2026-12-05 09:21:08",
         "last_ip": "2.2.2.2",
         "is_hwid_blocked": false
     }

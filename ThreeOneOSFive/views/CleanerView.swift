@@ -562,11 +562,6 @@ struct CleanerView: View {
             if ExploitSupportPolicy.worseQueryAvailable {
                 let fsApps = ContainerStore.containersFromFilesystem()
                 scanNewApps(fsApps)
-            } else if LegacyIOS14To16ContainerAccess.isLegacyIOSRange {
-                let legacyApps = LegacyIOS14To16ContainerAccess.discoverInstalledApps(
-                    knownApps: apiApps + mcmApps + mhaApps
-                )
-                scanNewApps(legacyApps)
             }
             publish(force: true)
 

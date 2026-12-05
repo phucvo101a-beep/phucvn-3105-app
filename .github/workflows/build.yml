@@ -135,7 +135,7 @@ jobs:
           set -euo pipefail
           rustup target add aarch64-apple-ios
           rustup component add clippy || true
-          export IPHONEOS_DEPLOYMENT_TARGET=14.0
+          export IPHONEOS_DEPLOYMENT_TARGET=17.0
           cd "$STAGE/sec_core"
           cargo check --target aarch64-apple-ios
           if cargo clippy --version >/dev/null 2>&1; then

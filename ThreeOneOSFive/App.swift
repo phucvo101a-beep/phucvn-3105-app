@@ -195,7 +195,7 @@ class AppState: ObservableObject {
             ? nil
             : (isPatched27
                 ? "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) — worse_query đã bị vá"
-                : "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))")
+                : "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) — Chỉ hỗ trợ iOS 17.0–27.2.1")
         if let unsupportedMessage {
             exploitStatus = .unsupported(unsupportedMessage)
             return

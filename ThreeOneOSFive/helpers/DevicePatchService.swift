@@ -250,10 +250,6 @@ enum DevicePatchService {
         for bundleID in bundleIDs {
             guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
                   ContainerStore.isApplicationContainerPath(path) else {
-                if LegacyIOS14To16ContainerAccess.isLegacyIOSRange,
-                   let deniedDetail = LegacyIOS14To16ContainerAccess.diagnoseUnavailableTarget(bundleID: bundleID) {
-                    throw PatchPackageError.targetAppAccessDenied(bundleID, deniedDetail)
-                }
                 if let deniedDetail = ContainerStore.diagnoseUnavailableTarget(bundleID: bundleID) {
                     throw PatchPackageError.targetAppAccessDenied(bundleID, deniedDetail)
                 }
