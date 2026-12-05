@@ -457,7 +457,8 @@ enum ContainerStore {
 
         if v.majorVersion >= 26 {
             if !ExploitSupportPolicy.worseQueryAvailable {
-                return "Ứng dụng 3105 thiếu quyền App Group (No App Group) nên worse_query không thể hoạt động trên iOS \(AppInfo.osVersion).\n\nNguyên nhân thường gặp khi ký IPA bằng ESign / GBox / Scarlet / chứng chỉ miễn phí làm mất entitlement com.apple.security.application-groups.\nHãy cài qua AltStore / SideStore / LiveContainer hoặc ký lại bằng chứng chỉ có hỗ trợ App Group."
+                let diag = WQBridgeAppGroupDiagnostics()
+                return "Ứng dụng 3105 thiếu quyền App Group (No App Group) nên worse_query không thể hoạt động trên iOS \(AppInfo.osVersion).\n\nNguyên nhân thường gặp khi ký IPA bằng ESign / GBox / Scarlet / chứng chỉ miễn phí (profile wildcard *) làm mất entitlement com.apple.security.application-groups.\nHãy cài qua AltStore / SideStore / LiveContainer hoặc ký lại bằng chứng chỉ + profile Explicit có App Group.\n\n[Chi tiết kiểm tra]\n\(diag)"
             }
 
             if WQBridgeFullScanWasDeclined() {

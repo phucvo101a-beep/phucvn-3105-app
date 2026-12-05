@@ -218,9 +218,16 @@ jobs:
           for fw in "$APP/Frameworks"/*.dylib "$APP/Frameworks"/*.framework; do
             [ -e "$fw" ] && codesign -f -s - "$fw"
           done
+          APP_GROUP=$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.application-groups:0" "$STAGE/ThreeOneOSFive/ThreeOneOSFive.entitlements")
+          if [ -z "$APP_GROUP" ]; then
+            echo "::error::ThreeOneOSFive.entitlements missing App Group!"
+            exit 1
+          fi
           codesign -f -s - --entitlements "$STAGE/ThreeOneOSFive/ThreeOneOSFive.entitlements" "$APP"
           codesign --verify --deep --strict "$APP"
-          codesign -d --entitlements :- "$APP" 2>&1 | grep -q "com.apple.security.application-groups"
+          SIGNED_ENTS=$(codesign -d --entitlements :- "$APP" 2>&1)
+          echo "$SIGNED_ENTS" | grep -q "com.apple.security.application-groups"
+          echo "$SIGNED_ENTS" | grep -q "$APP_GROUP"
 
           # Verify LC_LOAD_DYLIB injection & anti-string/symbol leaks
           echo "Checking otool -L..."
@@ -288,6 +295,14 @@ jobs:
           /usr/bin/zip -qry "$OUTPUT" Payload
           /usr/bin/unzip -tq "$OUTPUT"
           /usr/bin/unzip -l "$OUTPUT" | grep -q 'Payload/3105.app/Frameworks/libsec_core.dylib'
+          CHECK_DIR=$(mktemp -d "$RUNNER_TEMP/ipa-check.XXXXXX")
+          /usr/bin/unzip -q "$OUTPUT" -d "$CHECK_DIR"
+          codesign --verify --deep --strict "$CHECK_DIR/Payload/3105.app"
+          IPA_ENTS=$(codesign -d --entitlements :- "$CHECK_DIR/Payload/3105.app" 2>&1)
+          APP_GROUP=$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.application-groups:0" "$STAGE/ThreeOneOSFive/ThreeOneOSFive.entitlements")
+          echo "$IPA_ENTS" | grep -q "com.apple.security.application-groups"
+          echo "$IPA_ENTS" | grep -q "$APP_GROUP"
+          rm -rf "$CHECK_DIR"
           ls -lh "$OUTPUT"
 
       - name: Register Build Hashes with Server Key
